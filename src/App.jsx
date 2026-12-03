@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion, useAnimate, useMotionValue, useReducedMotion, useScroll, useTransform } from 'motion/react'
+import { motion, useAnimate, useMotionValue, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import Lenis from 'lenis'
 import { BLESSING, GALLERY, MAPS, PHONES, SHLOK, WEDDING_AT, content } from './content.js'
 
@@ -73,64 +73,95 @@ function useCountdown(target) {
   return [Math.floor(m / 1440), Math.floor((m % 1440) / 60), m % 60]
 }
 
-// The cover is a real envelope on velvet. Choosing a language cracks the seal, the flap lifts in 3D to show
-// the gold-printed liner, the card slides out, then zooms to fill the screen and the invitation takes over.
-const FOLD = [0.65, 0, 0.35, 1]
-function Gate({ onOpen }) {
+// The cover is a real envelope on velvet, and the card inside it is the hero itself, shrunk into the envelope.
+// Choosing a language cracks the seal, the flap lifts slowly in 3D, the card slides out, the envelope falls away
+// and the card zooms up until it is the first screen of the site.
+const RISE = 0.38 // share of the card that slides out before the envelope falls away
+function envLayout(vw, vh) {
+  const r = vh / vw, below = vw >= 768 ? 140 : 150
+  const room = vh - below - 16
+  let H = room / (1 / 0.88 + RISE), W = H / r
+  const cap = Math.min((vw - 48) * 0.9, 520)
+  if (W > cap) { W = cap; H = W * r }
+  const EW = W / 0.9, EH = H / 0.88
+  const bottom = vh - below - (room - EH - RISE * H) / 2
+  const env = { left: (vw - EW) / 2, top: bottom - EH, width: EW, height: EH, '--tip': Math.min(0.58 * EH, 0.62 * EW) + 'px' }
+  return { env, card: { x: env.left + 0.05 * EW, y: env.top + 0.06 * EH, s: W / vw, h: H }, blessTop: Math.max(20, env.top - 64), chooseTop: bottom + 24 }
+}
+
+function Gate({ card, onPick, onOpen }) {
   const reduce = useReducedMotion()
   const [scope, animate] = useAnimate()
   const busy = useRef(false)
+  const [L, setL] = useState(() => envLayout(innerWidth, innerHeight))
+
+  useLayoutEffect(() => {
+    history.scrollRestoration = 'manual'
+    window.scrollTo(0, 0)
+    const fit = () => {
+      if (busy.current) return
+      const l = envLayout(innerWidth, innerHeight)
+      setL(l)
+      if (!reduce) { card.x.set(l.card.x); card.y.set(l.card.y); card.scale.set(l.card.s); card.zIndex.set(95) }
+    }
+    fit()
+    addEventListener('resize', fit)
+    return () => removeEventListener('resize', fit)
+  }, [card.x, card.y, card.scale, card.zIndex, reduce])
+
   const choose = async (l) => {
     if (busy.current) return
     busy.current = true
-    if (reduce) return onOpen(l)
-    const r = scope.current.querySelector('.env__card').getBoundingClientRect()
-    const rise = -0.64 * r.height
-    const dx = innerWidth / 2 - (r.left + r.width / 2)
-    const dy = innerHeight / 2 - (r.top + rise + r.height / 2)
-    const s = Math.max(innerWidth / r.width, innerHeight / r.height) * 1.12
+    onPick(l)
+    if (reduce) return onOpen()
+    const out = [0.7, 0, 0.2, 1]
     await animate([
-      ['.gate__blessing, .gate__choose', { opacity: 0 }, { duration: 0.4, at: 0 }],
-      ['.env__seal', { scale: [1, 1.15, 0.4], opacity: [1, 1, 0], rotate: -12 }, { duration: 0.5, at: 0 }],
-      ['.env__shade', { opacity: 0 }, { duration: 0.3, at: 0.35 }],
-      ['.env__flap', { rotateX: 180 }, { duration: 1.1, ease: FOLD, at: 0.35 }],
-      ['.env__flap', { zIndex: 1 }, { duration: 0.01, at: 0.9 }],
-      ['.env__card', { y: rise }, { duration: 1.2, ease: EASE, at: 1.35 }],
-      ['.env__card', { zIndex: 6 }, { duration: 0.01, at: 2.55 }],
-      ['.env__card', { x: dx, y: rise + dy, scale: s }, { duration: 1.2, ease: [0.7, 0, 0.2, 1], at: 2.6 }],
-      ['.env__card > *', { opacity: 0 }, { duration: 0.5, at: 2.6 }],
-      ['.env__back, .env__pocket, .env__flap', { opacity: 0, y: 60 }, { duration: 0.9, ease: EASE, at: 2.6 }],
+      ['.gate__blessing, .gate__choose', { opacity: 0 }, { duration: 0.5, at: 0 }],
+      ['.env__seal', { scale: [1, 1.15, 0.4], opacity: [1, 1, 0], rotate: -14 }, { duration: 0.6, at: 0 }],
+      ['.env__shade', { opacity: 0 }, { duration: 0.4, at: 0.45 }],
+      ['.env__flap--front', { rotateX: 90 }, { duration: 0.85, ease: 'easeIn', at: 0.5 }],
+      ['.env__flap--front', { opacity: 0 }, { duration: 0.01, at: 1.35 }],
+      ['.env__flap--back', { opacity: 1 }, { duration: 0.01, at: 1.35 }],
+      ['.env__flap--back', { rotateX: 180 }, { duration: 0.85, ease: 'easeOut', at: 1.35 }],
+      [card.y, L.card.y - RISE * L.card.h, { duration: 1.3, ease: EASE, at: 2.15 }],
+      ['.env', { y: '70%', opacity: 0 }, { duration: 0.8, ease: [0.5, 0, 0.75, 0], at: 3.25 }],
+      [card.x, 0, { duration: 1.4, ease: out, at: 3.55 }],
+      [card.y, 0, { duration: 1.4, ease: out, at: 3.55 }],
+      [card.scale, 1, { duration: 1.4, ease: out, at: 3.55 }],
     ])
-    onOpen(l)
+    card.zIndex.set('auto')
+    onOpen()
   }
+
   const show = (delay) => reduce ? {} : { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { duration: 1.1, ease: EASE, delay } }
   return (
-    <motion.div ref={scope} className="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title" exit={{ opacity: 0 }} transition={{ duration: 0.8, ease: EASE }}>
-      <motion.p className="gate__blessing" {...show(0.1)}>{BLESSING}</motion.p>
-
-      <motion.div className="env" initial={reduce ? false : { opacity: 0, y: 30, rotateX: 18 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ duration: 1.3, ease: EASE }}>
-        <div className="env__back" aria-hidden="true" />
-        <div className="env__card">
-          <p id="gate-title" className="env__names">Harikrishna <span>&amp;</span> Bindiya</p>
-          <p className="env__date">18 . 01 . 2027</p>
+    <div ref={scope} style={{ display: 'contents' }}>
+      <div className="gate" aria-hidden="true">
+        <div className="env" style={L.env}>
+          <div className="env__back" />
+          <div className="env__flap env__flap--back"><span className="env__flap-out" /><span className="env__flap-in" /></div>
         </div>
-        <div className="env__pocket" aria-hidden="true"><span className="env__side env__side--l" /><span className="env__side env__side--r" /><span className="env__side env__side--b" /></div>
-        <div className="env__shade" aria-hidden="true" />
-        <div className="env__flap" aria-hidden="true"><span className="env__flap-out" /><span className="env__flap-in" /></div>
-        <motion.div className="env__seal" aria-hidden="true" initial={reduce ? false : { scale: 0.6, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.9, ease: EASE, delay: 0.5 }}>
-          H<span>&amp;</span>B
+      </div>
+      <div className="gate gate--top" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+        <motion.p className="gate__blessing" style={{ top: L.blessTop }} {...show(0.1)}>{BLESSING}</motion.p>
+        <div className="env" style={L.env} aria-hidden="true">
+          <div className="env__pocket"><span className="env__side env__side--l" /><span className="env__side env__side--r" /><span className="env__side env__side--b" /></div>
+          <div className="env__shade" />
+          <div className="env__flap env__flap--front"><span className="env__flap-out" /><span className="env__flap-in" /></div>
+          <motion.div className="env__seal" initial={reduce ? false : { scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.9, ease: EASE, delay: 0.5 }}>
+            H<span>&amp;</span>B
+          </motion.div>
+        </div>
+        <motion.div className="gate__choose" style={{ top: L.chooseTop }} {...show(0.8)}>
+          <p id="gate-title">Open the invitation <span lang="gu">આમંત્રણ ખોલો</span></p>
+          <div className="gate__btns">
+            <button type="button" className="btn btn--solid" onClick={() => choose('en')}>English</button>
+            <button type="button" className="btn" lang="gu" onClick={() => choose('gu')}>ગુજરાતી</button>
+          </div>
         </motion.div>
-      </motion.div>
-
-      <motion.div className="gate__choose" {...show(0.8)}>
-        <p>Open the invitation <span lang="gu">આમંત્રણ ખોલો</span></p>
-        <div className="gate__btns">
-          <button type="button" className="btn btn--solid" onClick={() => choose('en')}>English</button>
-          <button type="button" className="btn" lang="gu" onClick={() => choose('gu')}>ગુજરાતી</button>
-        </div>
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   )
 }
 
@@ -149,7 +180,7 @@ function measureArch(stage, names) {
 }
 
 // The photo starts as an arch and opens to fill the screen as you scroll, then the next section follows.
-function Hero({ t, open }) {
+function Hero({ t, card }) {
   const ref = useRef(null), stage = useRef(null), names = useRef(null)
   const reduce = useReducedMotion()
   const geo = useMotionValue(null)
@@ -177,16 +208,16 @@ function Hero({ t, open }) {
   const fadeIn = useTransform(p, [0.75, 1], [0, 1])
 
   const rise = (d) => reduce ? {} : {
-    initial: { y: '110%' }, animate: open ? { y: '0%' } : { y: '110%' },
+    initial: { y: '110%' }, animate: { y: '0%' },
     transition: { duration: 1.3, ease: EASE, delay: 0.6 + d },
   }
   const enter = (delay) => reduce ? {} : {
-    initial: { opacity: 0, y: 50 }, animate: open ? { opacity: 1, y: 0 } : undefined,
+    initial: { opacity: 0, y: 50 }, animate: { opacity: 1, y: 0 },
     transition: { duration: 1.4, ease: EASE, delay },
   }
   return (
     <section className="hero" id="top" ref={ref}>
-      <div className="hero__stage" ref={stage}>
+      <motion.div className="hero__stage" ref={stage} style={{ ...card, transformOrigin: '0 0' }}>
         <motion.div className="hero__media" {...enter(0.35)}>
           <motion.figure className="hero__frame" style={{ clipPath: clip }}>
             <motion.img style={{ y: imgY, scale: imgScale, ...(g && { left: g.ix, top: g.iy, width: g.iw, height: g.ih }) }} src="/photos/web/img_0157.jpg" width="1050" height="1400" alt={t.hero.photoAlt} fetchPriority="high" />
@@ -217,7 +248,7 @@ function Hero({ t, open }) {
           <time>{t.hero.date}</time>
           <span>{t.hero.day}, {t.hero.place}</span>
         </motion.div>
-      </div>
+      </motion.div>
     </section>
   )
 }
@@ -279,6 +310,7 @@ function Gallery({ t }) {
 export default function App() {
   const [lang, setLang] = useState(() => { try { return localStorage.getItem('lang') === 'gu' ? 'gu' : 'en' } catch { return 'en' } })
   const [open, setOpen] = useState(false)
+  const card = { x: useMotionValue(0), y: useMotionValue(0), scale: useMotionValue(1), zIndex: useMotionValue('auto') }
   const t = content[lang]
   const reduce = useReducedMotion()
   const left = useCountdown(WEDDING_AT)
@@ -298,12 +330,12 @@ export default function App() {
     if (open) lenis?.start(); else lenis?.stop()
   }, [open, reduce])
 
-  const openWith = (l) => { setLang(l); saveLang(l); window.scrollTo(0, 0); setOpen(true) }
+  const pick = (l) => { setLang(l); saveLang(l) }
   const toggle = () => { const l = lang === 'en' ? 'gu' : 'en'; setLang(l); saveLang(l) }
 
   return (
     <>
-      <AnimatePresence>{!open && <Gate key="gate" onOpen={openWith} />}</AnimatePresence>
+      {!open && <Gate card={card} onPick={pick} onOpen={() => setOpen(true)} />}
 
       <a className="skip" href="#main">{t.skip}</a>
       <header className="nav" inert={!open}>
@@ -312,7 +344,7 @@ export default function App() {
       </header>
 
       <main id="main" inert={!open}>
-        <Hero t={t} open={open} />
+        <Hero t={t} card={card} />
 
         <section className="letter" aria-labelledby="shlok">
           <div className="wrap letter__wrap">
