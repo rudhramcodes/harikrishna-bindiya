@@ -83,10 +83,12 @@ function envLayout(vw, vh) {
   let H = room / (1 / 0.88 + RISE), W = H / r
   const cap = Math.min((vw - 48) * 0.9, 520)
   if (W > cap) { W = cap; H = W * r }
-  const EW = W / 0.9, EH = H / 0.88
+  // The envelope stays a sensible shape on tall phones; the part of the card it can't hold stays hidden inside.
+  const EW = W / 0.9, EH = Math.min(H / 0.88, EW * 1.1)
   const bottom = vh - below - (room - EH - RISE * H) / 2
   const env = { left: (vw - EW) / 2, top: bottom - EH, width: EW, height: EH, '--tip': Math.min(0.58 * EH, 0.62 * EW) + 'px' }
-  return { env, card: { x: env.left + 0.05 * EW, y: env.top + 0.06 * EH, s: W / vw, h: H }, blessTop: Math.max(20, env.top - 64), chooseTop: bottom + 24 }
+  const hidden = Math.max(0, H - 0.88 * EH) * vw / W // card hidden below the pocket, in hero-stage pixels
+  return { env, card: { x: env.left + 0.05 * EW, y: env.top + 0.06 * EH, s: W / vw, h: H, hidden }, blessTop: Math.max(20, env.top - 64), chooseTop: bottom + 24 }
 }
 
 function Gate({ card, onPick, onOpen }) {
@@ -102,12 +104,12 @@ function Gate({ card, onPick, onOpen }) {
       if (busy.current) return
       const l = envLayout(innerWidth, innerHeight)
       setL(l)
-      if (!reduce) { card.x.set(l.card.x); card.y.set(l.card.y); card.scale.set(l.card.s); card.zIndex.set(95) }
+      if (!reduce) { card.x.set(l.card.x); card.y.set(l.card.y); card.scale.set(l.card.s); card.zIndex.set(95); card.cut.set(l.card.hidden) }
     }
     fit()
     addEventListener('resize', fit)
     return () => removeEventListener('resize', fit)
-  }, [card.x, card.y, card.scale, card.zIndex, reduce])
+  }, [card.x, card.y, card.scale, card.zIndex, card.cut, reduce])
 
   const choose = async (l) => {
     if (busy.current) return
@@ -115,22 +117,29 @@ function Gate({ card, onPick, onOpen }) {
     onPick(l)
     if (reduce) return onOpen()
     const out = [0.7, 0, 0.2, 1]
-    await animate([
-      ['.gate__blessing, .gate__choose', { opacity: 0 }, { duration: 0.5, at: 0 }],
-      ['.env__seal', { scale: [1, 1.15, 0.4], opacity: [1, 1, 0], rotate: -14 }, { duration: 0.6, at: 0 }],
-      ['.env__shade', { opacity: 0 }, { duration: 0.4, at: 0.45 }],
-      ['.env__flap--front', { rotateX: 90 }, { duration: 0.85, ease: 'easeIn', at: 0.5 }],
-      ['.env__flap--front', { opacity: 0 }, { duration: 0.01, at: 1.35 }],
-      ['.env__flap--back', { opacity: 1 }, { duration: 0.01, at: 1.35 }],
-      ['.env__flap--back', { rotateX: 180 }, { duration: 0.85, ease: 'easeOut', at: 1.35 }],
-      [card.y, L.card.y - RISE * L.card.h, { duration: 1.3, ease: EASE, at: 2.15 }],
-      ['.env', { y: '70%', opacity: 0 }, { duration: 0.8, ease: [0.5, 0, 0.75, 0], at: 3.25 }],
-      [card.x, 0, { duration: 1.4, ease: out, at: 3.55 }],
-      [card.y, 0, { duration: 1.4, ease: out, at: 3.55 }],
-      [card.scale, 1, { duration: 1.4, ease: out, at: 3.55 }],
-    ])
-    card.zIndex.set('auto')
-    onOpen()
+    try {
+      await animate([
+        ['.gate__blessing, .gate__choose', { opacity: 0 }, { duration: 0.5, at: 0 }],
+        ['.env__seal', { scale: [1, 1.15, 0.4], opacity: [1, 1, 0], rotate: -14 }, { duration: 0.6, at: 0 }],
+        ['.env__shade', { opacity: 0 }, { duration: 0.4, at: 0.45 }],
+        ['.env__flap--front', { rotateX: 90 }, { duration: 0.85, ease: 'easeIn', at: 0.5 }],
+        ['.env__flap--front', { opacity: 0 }, { duration: 0.01, at: 1.35 }],
+        ['.env__flap--back', { opacity: 1 }, { duration: 0.01, at: 1.35 }],
+        ['.env__flap--back', { rotateX: 180 }, { duration: 0.85, ease: 'easeOut', at: 1.35 }],
+        [card.y, L.card.y - RISE * L.card.h, { duration: 1.3, ease: EASE, at: 2.15 }],
+        [card.cut, Math.max(0, L.card.hidden - RISE * L.card.h / L.card.s), { duration: 1.3, ease: EASE, at: 2.15 }],
+        [card.cut, 0, { duration: 0.6, ease: [0.5, 0, 0.75, 0], at: 3.45 }],
+        ['.env', { y: '70%', opacity: 0 }, { duration: 0.8, ease: [0.5, 0, 0.75, 0], at: 3.25 }],
+        [card.x, 0, { duration: 1.4, ease: out, at: 3.55 }],
+        [card.y, 0, { duration: 1.4, ease: out, at: 3.55 }],
+        [card.scale, 1, { duration: 1.4, ease: out, at: 3.55 }],
+      ])
+    } finally {
+      // Whatever happens mid-sequence, the hero ends whole and full screen.
+      card.cut.set(0); card.x.set(0); card.y.set(0); card.scale.set(1)
+      card.zIndex.set('auto')
+      onOpen()
+    }
   }
 
   const show = (delay) => reduce ? {} : { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { duration: 1.1, ease: EASE, delay } }
@@ -181,6 +190,7 @@ function measureArch(stage, names) {
 
 // The photo starts as an arch and opens to fill the screen as you scroll, then the next section follows.
 function Hero({ t, card }) {
+  const cutClip = useTransform(card.cut, (v) => v > 0 ? `inset(0 0 ${v}px 0)` : 'none')
   const ref = useRef(null), stage = useRef(null), names = useRef(null)
   const reduce = useReducedMotion()
   const geo = useMotionValue(null)
@@ -217,7 +227,7 @@ function Hero({ t, card }) {
   }
   return (
     <section className="hero" id="top" ref={ref}>
-      <motion.div className="hero__stage" ref={stage} style={{ ...card, transformOrigin: '0 0' }}>
+      <motion.div className="hero__stage" ref={stage} style={{ x: card.x, y: card.y, scale: card.scale, zIndex: card.zIndex, clipPath: cutClip, transformOrigin: '0 0' }}>
         <motion.div className="hero__media" {...enter(0.35)}>
           <motion.figure className="hero__frame" style={{ clipPath: clip }}>
             <motion.img style={{ y: imgY, scale: imgScale, ...(g && { left: g.ix, top: g.iy, width: g.iw, height: g.ih }) }} src="/photos/web/img_0157.jpg" width="1050" height="1400" alt={t.hero.photoAlt} fetchPriority="high" />
@@ -310,7 +320,8 @@ function Gallery({ t }) {
 export default function App() {
   const [lang, setLang] = useState(() => { try { return localStorage.getItem('lang') === 'gu' ? 'gu' : 'en' } catch { return 'en' } })
   const [open, setOpen] = useState(false)
-  const card = { x: useMotionValue(0), y: useMotionValue(0), scale: useMotionValue(1), zIndex: useMotionValue('auto') }
+  const cut = useMotionValue(0)
+  const card = { x: useMotionValue(0), y: useMotionValue(0), scale: useMotionValue(1), zIndex: useMotionValue('auto'), cut }
   const t = content[lang]
   const reduce = useReducedMotion()
   const left = useCountdown(WEDDING_AT)
