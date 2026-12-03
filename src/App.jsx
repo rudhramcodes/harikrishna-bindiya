@@ -1,0 +1,397 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useAnimate, useMotionValue, useReducedMotion, useScroll, useTransform } from 'motion/react'
+import Lenis from 'lenis'
+import { BLESSING, GALLERY, MAPS, PHONES, SHLOK, WEDDING_AT, content } from './content.js'
+
+const EASE = [0.22, 1, 0.36, 1]
+let lenis = null
+
+function saveLang(l) { try { localStorage.setItem('lang', l) } catch { /* not remembered in private mode */ } }
+
+// A line that rises out of a mask when it scrolls into view.
+function Line({ children, className, delay = 0 }) {
+  const reduce = useReducedMotion()
+  return (
+    // The observer sits on the mask: the hidden inner line is clipped, so it would never intersect.
+    <motion.span className={'mask ' + (className || '')} initial={reduce ? false : 'hidden'} whileInView="shown"
+      viewport={{ once: true, margin: '0px 0px -8% 0px' }}>
+      <motion.span
+        className="mask__in"
+        variants={{ hidden: { y: '110%' }, shown: { y: '0%' } }}
+        transition={{ duration: 1.1, ease: EASE, delay }}
+      >
+        {children}
+      </motion.span>
+    </motion.span>
+  )
+}
+
+function Fade({ children, className, delay = 0, y = 24 }) {
+  const reduce = useReducedMotion()
+  return (
+    <motion.div
+      className={className}
+      initial={reduce ? false : { opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: '0px 0px -10% 0px' }}
+      transition={{ duration: 1, ease: EASE, delay }}
+    >
+      {children}
+    </motion.div>
+  )
+}
+
+// A photo whose frame unveils from the bottom, and drifts slower than the page.
+function Photo({ src, alt, className, w, h, drift = 40 }) {
+  const ref = useRef(null)
+  const reduce = useReducedMotion()
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
+  const y = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [-drift, drift])
+  return (
+    <motion.figure
+      ref={ref}
+      className={'photo ' + (className || '')}
+      initial={reduce ? false : { clipPath: 'inset(100% 0% 0% 0%)' }}
+      whileInView={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+      viewport={{ once: true, margin: '0px 0px -5% 0px' }}
+      transition={{ duration: 1.4, ease: EASE }}
+    >
+      <motion.img style={{ y, scale: reduce ? 1 : 1.15 }} src={src} alt={alt} width={w} height={h} loading="lazy" />
+    </motion.figure>
+  )
+}
+
+function useCountdown(target) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 20_000)
+    return () => clearInterval(id)
+  }, [])
+  const ms = new Date(target).getTime() - now
+  if (ms <= 0) return null
+  const m = Math.floor(ms / 60_000)
+  return [Math.floor(m / 1440), Math.floor((m % 1440) / 60), m % 60]
+}
+
+// The cover is a real envelope on velvet. Choosing a language cracks the seal, the flap lifts in 3D to show
+// the gold-printed liner, the card slides out, then zooms to fill the screen and the invitation takes over.
+const FOLD = [0.65, 0, 0.35, 1]
+function Gate({ onOpen }) {
+  const reduce = useReducedMotion()
+  const [scope, animate] = useAnimate()
+  const busy = useRef(false)
+  const choose = async (l) => {
+    if (busy.current) return
+    busy.current = true
+    if (reduce) return onOpen(l)
+    const r = scope.current.querySelector('.env__card').getBoundingClientRect()
+    const rise = -0.64 * r.height
+    const dx = innerWidth / 2 - (r.left + r.width / 2)
+    const dy = innerHeight / 2 - (r.top + rise + r.height / 2)
+    const s = Math.max(innerWidth / r.width, innerHeight / r.height) * 1.12
+    await animate([
+      ['.gate__blessing, .gate__choose', { opacity: 0 }, { duration: 0.4, at: 0 }],
+      ['.env__seal', { scale: [1, 1.15, 0.4], opacity: [1, 1, 0], rotate: -12 }, { duration: 0.5, at: 0 }],
+      ['.env__shade', { opacity: 0 }, { duration: 0.3, at: 0.35 }],
+      ['.env__flap', { rotateX: 180 }, { duration: 1.1, ease: FOLD, at: 0.35 }],
+      ['.env__flap', { zIndex: 1 }, { duration: 0.01, at: 0.9 }],
+      ['.env__card', { y: rise }, { duration: 1.2, ease: EASE, at: 1.35 }],
+      ['.env__card', { zIndex: 6 }, { duration: 0.01, at: 2.55 }],
+      ['.env__card', { x: dx, y: rise + dy, scale: s }, { duration: 1.2, ease: [0.7, 0, 0.2, 1], at: 2.6 }],
+      ['.env__card > *', { opacity: 0 }, { duration: 0.5, at: 2.6 }],
+      ['.env__back, .env__pocket, .env__flap', { opacity: 0, y: 60 }, { duration: 0.9, ease: EASE, at: 2.6 }],
+    ])
+    onOpen(l)
+  }
+  const show = (delay) => reduce ? {} : { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { duration: 1.1, ease: EASE, delay } }
+  return (
+    <motion.div ref={scope} className="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title" exit={{ opacity: 0 }} transition={{ duration: 0.8, ease: EASE }}>
+      <motion.p className="gate__blessing" {...show(0.1)}>{BLESSING}</motion.p>
+
+      <motion.div className="env" initial={reduce ? false : { opacity: 0, y: 30, rotateX: 18 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ duration: 1.3, ease: EASE }}>
+        <div className="env__back" aria-hidden="true" />
+        <div className="env__card">
+          <p id="gate-title" className="env__names">Harikrishna <span>&amp;</span> Bindiya</p>
+          <p className="env__date">18 . 01 . 2027</p>
+        </div>
+        <div className="env__pocket" aria-hidden="true"><span className="env__side env__side--l" /><span className="env__side env__side--r" /><span className="env__side env__side--b" /></div>
+        <div className="env__shade" aria-hidden="true" />
+        <div className="env__flap" aria-hidden="true"><span className="env__flap-out" /><span className="env__flap-in" /></div>
+        <motion.div className="env__seal" aria-hidden="true" initial={reduce ? false : { scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.9, ease: EASE, delay: 0.5 }}>
+          H<span>&amp;</span>B
+        </motion.div>
+      </motion.div>
+
+      <motion.div className="gate__choose" {...show(0.8)}>
+        <p>Open the invitation <span lang="gu">આમંત્રણ ખોલો</span></p>
+        <div className="gate__btns">
+          <button type="button" className="btn btn--solid" onClick={() => choose('en')}>English</button>
+          <button type="button" className="btn" lang="gu" onClick={() => choose('gu')}>ગુજરાતી</button>
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+// Arch geometry for the current screen: under the names, centred in the space left above the date.
+function measureArch(stage, names) {
+  const vw = stage.clientWidth, vh = stage.clientHeight
+  const below = names.offsetTop + names.offsetHeight + 28
+  const avail = vh - below - 100 // room kept for the date line under the arch
+  const w = Math.max(160, Math.min(vw * 0.8, 400, avail * 0.75))
+  const h = w * 4 / 3
+  const top = below + Math.max(0, (avail - h) / 2)
+  // The photo is 3:4. Full screen: it covers the stage, kept 28% from the top. Arch: the whole photo, scaled to the arch.
+  const iw = Math.max(vw, vh * 3 / 4), ih = iw * 4 / 3
+  const ix = (vw - iw) / 2, iy = (vh - ih) * 0.28
+  return { vw, vh, w, h, top, side: (vw - w) / 2, bottom: vh - top - h, r: w / 2, iw, ih, ix, iy, dy: top + h / 2 - (iy + ih / 2), s: w / iw }
+}
+
+// The photo starts as an arch and opens to fill the screen as you scroll, then the next section follows.
+function Hero({ t, open }) {
+  const ref = useRef(null), stage = useRef(null), names = useRef(null)
+  const reduce = useReducedMotion()
+  const geo = useMotionValue(null)
+  const [g, setG] = useState(null)
+
+  useLayoutEffect(() => {
+    const measure = () => { const m = measureArch(stage.current, names.current); geo.set(m); setG(m) }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(stage.current); ro.observe(names.current)
+    return () => ro.disconnect()
+  }, [geo])
+
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
+  const p = useTransform(scrollYProgress, [0, 0.7], reduce ? [0, 0] : [0, 1])
+  const clip = useTransform(() => {
+    const m = geo.get(), k = 1 - p.get()
+    return m ? `inset(${m.top * k}px ${m.side * k}px ${m.bottom * k}px ${m.side * k}px round ${m.r * k}px ${m.r * k}px 0px 0px)` : 'inset(100%)'
+  })
+  const imgY = useTransform(() => (geo.get()?.dy ?? 0) * (1 - p.get()))
+  const imgScale = useTransform(() => { const s = geo.get()?.s ?? 1; return s + (1 - s) * p.get() })
+  const fadeOut = useTransform(p, [0, 0.4], [1, 0])
+  const ringOut = useTransform(p, [0, 0.03], [1, 0]) // the gold frame leaves as soon as the arch starts to open
+  const lift = useTransform(p, [0, 0.4], [0, -90])
+  const fadeIn = useTransform(p, [0.75, 1], [0, 1])
+
+  const rise = (d) => reduce ? {} : {
+    initial: { y: '110%' }, animate: open ? { y: '0%' } : { y: '110%' },
+    transition: { duration: 1.3, ease: EASE, delay: 0.6 + d },
+  }
+  const enter = (delay) => reduce ? {} : {
+    initial: { opacity: 0, y: 50 }, animate: open ? { opacity: 1, y: 0 } : undefined,
+    transition: { duration: 1.4, ease: EASE, delay },
+  }
+  return (
+    <section className="hero" id="top" ref={ref}>
+      <div className="hero__stage" ref={stage}>
+        <motion.div className="hero__media" {...enter(0.35)}>
+          <motion.figure className="hero__frame" style={{ clipPath: clip }}>
+            <motion.img style={{ y: imgY, scale: imgScale, ...(g && { left: g.ix, top: g.iy, width: g.iw, height: g.ih }) }} src="/photos/web/img_0157.jpg" width="1050" height="1400" alt={t.hero.photoAlt} fetchPriority="high" />
+            <motion.div className="hero__shade" style={{ opacity: fadeIn }} aria-hidden="true" />
+          </motion.figure>
+          {g && <motion.div className="hero__ring" aria-hidden="true" style={{
+            opacity: ringOut, top: g.top - 8, left: g.side - 8, width: g.w + 16, height: g.h + 8, borderRadius: `${g.r + 8}px ${g.r + 8}px 0 0`,
+          }} />}
+        </motion.div>
+
+        <motion.h1 className="hero__names" ref={names} style={{ opacity: fadeOut, y: lift }}>
+          <span className="mask"><motion.span className="mask__in" {...rise(0)}>{t.hero.groom}</motion.span></span>
+          <span className="mask hero__amp"><motion.span className="mask__in" {...rise(0.12)}>&amp;</motion.span></span>
+          <span className="mask"><motion.span className="mask__in" {...rise(0.24)}>{t.hero.bride}</motion.span></span>
+        </motion.h1>
+
+        {g && (
+          <motion.div className="hero__meta-wrap" style={{ top: g.top + g.h + 18, opacity: fadeOut }}>
+            <motion.div className="hero__meta" {...enter(1.1)}>
+              <span>{t.hero.day}</span>
+              <time dateTime="2027-01-18">{t.hero.date}</time>
+              <span>{t.hero.place}</span>
+            </motion.div>
+          </motion.div>
+        )}
+
+        <motion.div className="hero__caption" style={{ opacity: fadeIn }} aria-hidden="true">
+          <time>{t.hero.date}</time>
+          <span>{t.hero.day}, {t.hero.place}</span>
+        </motion.div>
+      </div>
+    </section>
+  )
+}
+
+function Events({ t }) {
+  return (
+    <section className="events" aria-labelledby="events-head">
+      <div className="wrap">
+        <h2 id="events-head" className="section-head"><Line>{t.events.head}</Line></h2>
+        <ol className="events__stack">
+          {t.events.list.map((e, i) => (
+            <li key={e.key} className={'event event--' + e.key} style={{ '--i': i }}>
+              <article className="event__card">
+                <div className="event__photo"><img src={e.photo} alt="" width="1050" height="1400" loading="lazy" /></div>
+                <div className="event__text">
+                  <p className="event__num" aria-hidden="true">0{i + 1}</p>
+                  <h3>{e.name}</h3>
+                  <p className="event__day">{e.day}</p>
+                  {e.tithi && <p className="event__tithi">{e.tithi}</p>}
+                  <p className="event__time">{e.time}</p>
+                  {e.note && <p className="event__note">{e.lavender && <span className="swatch" aria-hidden="true" />}{e.note}</p>}
+                  {e.map && <a className="link" href={MAPS[e.map]} target="_blank" rel="noreferrer">{t.events.directions}</a>}
+                </div>
+              </article>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  )
+}
+
+function Gallery({ t }) {
+  const ref = useRef(null)
+  const reduce = useReducedMotion()
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
+  const up = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [60, -60])
+  const down = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [-30, 90])
+  const cols = [[GALLERY[0], GALLERY[3]], [GALLERY[1], GALLERY[4]], [GALLERY[2]]]
+  return (
+    <section className="gallery" ref={ref} aria-labelledby="gallery-head">
+      <div className="wrap">
+        <h2 id="gallery-head" className="section-head section-head--center"><Line>{t.gallery.head}</Line></h2>
+        <div className="gallery__grid">
+          {cols.map((col, c) => (
+            <motion.div key={c} className={'gallery__col gallery__col--' + c} style={{ y: c === 1 ? down : up }}>
+              {col.map((p) => (
+                <Photo key={p.src} src={p.src} w={p.w} h={p.h} alt={t.gallery.alt}
+                  className={p.w > p.h ? 'photo--land' : 'photo--port'} />
+              ))}
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export default function App() {
+  const [lang, setLang] = useState(() => { try { return localStorage.getItem('lang') === 'gu' ? 'gu' : 'en' } catch { return 'en' } })
+  const [open, setOpen] = useState(false)
+  const t = content[lang]
+  const reduce = useReducedMotion()
+  const left = useCountdown(WEDDING_AT)
+  const num = new Intl.NumberFormat(lang === 'gu' ? 'gu-IN-u-nu-gujr' : 'en-IN', { minimumIntegerDigits: 2 })
+
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
+
+  useEffect(() => {
+    if (reduce) return
+    lenis = new Lenis({ anchors: true, lerp: 0.09 })
+    let raf = requestAnimationFrame(function loop(time) { lenis.raf(time); raf = requestAnimationFrame(loop) })
+    return () => { cancelAnimationFrame(raf); lenis.destroy(); lenis = null }
+  }, [reduce])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('is-locked', !open)
+    if (open) lenis?.start(); else lenis?.stop()
+  }, [open, reduce])
+
+  const openWith = (l) => { setLang(l); saveLang(l); window.scrollTo(0, 0); setOpen(true) }
+  const toggle = () => { const l = lang === 'en' ? 'gu' : 'en'; setLang(l); saveLang(l) }
+
+  return (
+    <>
+      <AnimatePresence>{!open && <Gate key="gate" onOpen={openWith} />}</AnimatePresence>
+
+      <a className="skip" href="#main">{t.skip}</a>
+      <header className="nav" inert={!open}>
+        <a className="nav__mono" href="#top" aria-label="Harikrishna & Bindiya">H<span aria-hidden="true">&amp;</span>B</a>
+        <button className="nav__lang" type="button" onClick={toggle} aria-label={t.switchLabel} lang={lang === 'en' ? 'gu' : 'en'}>{t.switchTo}</button>
+      </header>
+
+      <main id="main" inert={!open}>
+        <Hero t={t} open={open} />
+
+        <section className="letter" aria-labelledby="shlok">
+          <div className="wrap letter__wrap">
+            <Fade><p className="letter__blessing">{BLESSING}</p></Fade>
+            <h2 id="shlok" className="letter__shlok" lang="sa">
+              <Line>{SHLOK[0]}</Line>
+              <Line delay={0.12}>{SHLOK[1]}</Line>
+            </h2>
+            <span className="divider" aria-hidden="true" />
+            <Fade><p className="letter__inv">{t.letter.invocations.map((s) => <span key={s}>{s}</span>)}</p></Fade>
+            <div className="letter__body">
+              {t.letter.lines.map((l) => l.name
+                ? <p key={l.t} className="letter__name"><Line>{l.t}</Line></p>
+                : <Fade key={l.t}><p className="letter__line">{l.t}</p></Fade>)}
+            </div>
+          </div>
+        </section>
+
+        {left && (
+          <section className="count" aria-labelledby="count-head">
+            <div className="wrap">
+              <h2 id="count-head" className="count__head"><Line>{t.countdown.head}</Line></h2>
+              <dl className="count__grid">
+                {left.map((v, i) => (
+                  <Fade key={i} delay={i * 0.1}>
+                    <dt>{t.countdown.units[i]}</dt>
+                    <dd>{num.format(v)}</dd>
+                  </Fade>
+                ))}
+              </dl>
+            </div>
+          </section>
+        )}
+
+        <Events t={t} />
+        <Gallery t={t} />
+
+        <section className="places" aria-labelledby="places-head">
+          <div className="wrap">
+            <h2 id="places-head" className="section-head"><Line>{t.places.head}</Line></h2>
+            <div className="places__grid">
+              {['wedding', 'home'].map((key, i) => (
+                <Fade key={key} className="place" delay={i * 0.1}>
+                  <h3>{t.places[key].title}</h3>
+                  <address>{t.places[key].lines.map((l) => <span key={l}>{l}</span>)}</address>
+                  <a className="btn" href={MAPS[key]} target="_blank" rel="noreferrer">{t.places.directions}</a>
+                </Fade>
+              ))}
+              <Fade className="place place--host" delay={0.2}>
+                <p className="place__label">{t.places.host}</p>
+                <h3>{t.places.hostName}</h3>
+                <ul className="phones">
+                  {PHONES.map((p) => <li key={p}><a className="link" href={`tel:+91${p}`} aria-label={`${t.places.call} ${p}`}>{p}</a></li>)}
+                </ul>
+              </Fade>
+            </div>
+          </div>
+        </section>
+
+        <section className="family" aria-labelledby="family-head">
+          <div className="wrap family__wrap">
+            <div className="family__text">
+              <h2 id="family-head" className="section-head"><Line>{t.family.head}</Line></h2>
+              <Fade><ul>{t.family.hosts.map((h) => <li key={h}>{h}</li>)}</ul></Fade>
+            </div>
+            <Fade className="family__photo" y={40}>
+              <img src="/photos/family.png" width="431" height="450" alt={t.family.photoAlt} loading="lazy" />
+            </Fade>
+          </div>
+        </section>
+      </main>
+
+      <footer className="footer" inert={!open}>
+        <div className="wrap">
+          <p className="footer__mono" aria-hidden="true"><Line>H&amp;B</Line></p>
+          <p className="footer__blessing">{BLESSING}</p>
+          <p className="footer__sign">{t.footer.sign}</p>
+        </div>
+      </footer>
+    </>
+  )
+}
