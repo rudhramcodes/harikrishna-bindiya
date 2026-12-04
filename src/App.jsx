@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { motion, useAnimate, useMotionValue, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { ADDR, BLESSING, CAL, EMBED, GALLERY, MAPS, PHONES, SHLOK, SITE, WEDDING_AT, content } from './content.js'
 
@@ -274,9 +274,69 @@ function Hero({ t, card }) {
   )
 }
 
+// Kankotri ornaments, drawn in the card's gold and kumkum. Static SVG: they cost nothing to scroll past.
+// A toran: mango leaves and marigolds hanging from a rope, as over a doorway on a wedding day.
+function Toran() {
+  const id = useId()
+  return (
+    <svg className="toran" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id={id} width="64" height="64" patternUnits="userSpaceOnUse">
+          <path className="toran__rope" d="M0 6 Q16 16 32 6 Q48 16 64 6" />
+          <path className="toran__leaf" d="M16 13 C24 24 23 40 16 52 C9 40 8 24 16 13Z" />
+          <path className="toran__rib" d="M16 17 V48" />
+          <path className="toran__leaf toran__leaf--alt" d="M48 13 C55 22 54 34 48 44 C42 34 41 22 48 13Z" />
+          <circle className="toran__tip" cx="16" cy="56" r="1.8" />
+          <circle className="toran__tip" cx="48" cy="48" r="1.6" />
+          <circle className="toran__flower" cx="0" cy="6" r="5" /><circle className="toran__flower" cx="32" cy="6" r="5" /><circle className="toran__flower" cx="64" cy="6" r="5" />
+          <circle className="toran__eye" cx="0" cy="6" r="1.6" /><circle className="toran__eye" cx="32" cy="6" r="1.6" /><circle className="toran__eye" cx="64" cy="6" r="1.6" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${id})`} />
+    </svg>
+  )
+}
+
+// A mandala built from rings of pointed petals.
+const petal = (r1, r2, w) => `M0 ${-r1} Q${w} ${-(r1 + r2) / 2} 0 ${-r2} Q${-w} ${-(r1 + r2) / 2} 0 ${-r1}Z`
+const ring = (n, d, turn = 0) => Array.from({ length: n }, (_, i) => <path key={i} d={d} transform={`rotate(${i * 360 / n + turn})`} />)
+const dots = (n, r, size) => Array.from({ length: n }, (_, i) => <circle key={i} cx="0" cy={-r} r={size} transform={`rotate(${i * 360 / n})`} />)
+function Mandala({ className = '' }) {
+  return (
+    <svg className={`mandala ${className}`} viewBox="-100 -100 200 200" aria-hidden="true" focusable="false">
+      <g className="mandala__line">
+        <circle r="97" /><circle r="93" />
+        {ring(24, petal(68, 91, 7))}
+        {ring(16, petal(46, 68, 10), 11.25)}
+        <circle r="44" />
+        {ring(12, petal(22, 42, 8))}
+        <circle r="20" />
+      </g>
+      <g className="mandala__fill">
+        {dots(48, 95, 1.1)}
+        {dots(16, 54, 1.6)}
+        <circle r="7" />
+      </g>
+    </svg>
+  )
+}
+
+// A gold diamond between two gold rules, as under the heading of a printed kankotri.
+function Divider({ className = '' }) {
+  return (
+    <svg className={`divider ${className}`} viewBox="-80 -14 160 24" aria-hidden="true" focusable="false">
+      <path className="divider__rule" d="M-70 4H-16M16 4H70" />
+      <circle className="divider__dot" cx="-75" cy="4" r="2" /><circle className="divider__dot" cx="75" cy="4" r="2" />
+      <path className="divider__dot" d="M-12 4l3-3 3 3-3 3zM12 4l-3-3-3 3 3 3z" />
+      <path className="divider__dot" d="M0-1l5 5-5 5-5-5z" />
+    </svg>
+  )
+}
+
 function Events({ t }) {
   return (
     <section className="events" aria-labelledby="events-head">
+      <Toran />
       <div className="wrap">
         <h2 id="events-head" className="section-head"><Line>{t.events.head}</Line></h2>
         <ol className="events__stack">
@@ -285,6 +345,7 @@ function Events({ t }) {
               <article className="event__card">
                 <div className="event__photo"><img {...pic(e.photo, '(min-width: 48rem) 40vw, 100vw')} alt="" width="1050" height="1400" loading="lazy" decoding="async" /></div>
                 <div className="event__text">
+                  <Mandala />
                   <p className="event__num" aria-hidden="true">0{i + 1}</p>
                   <h3>{e.name}</h3>
                   <p className="event__day">{e.day}</p>
@@ -316,6 +377,7 @@ function Gallery({ t }) {
     <section className="gallery" ref={ref} aria-labelledby="gallery-head">
       <div className="wrap">
         <h2 id="gallery-head" className="section-head section-head--center"><Line>{t.gallery.head}</Line></h2>
+        <Divider className="divider--head" />
         <div className="gallery__grid">
           {cols.map((col, c) => (
             <motion.div key={c} className={'gallery__col gallery__col--' + c} style={{ y: c === 1 ? down : up }}>
@@ -418,13 +480,16 @@ export default function App() {
         <Hero t={t} card={card} />
 
         <section className="letter" aria-labelledby="shlok">
+          <Toran />
           <div className="wrap letter__wrap">
+            <Mandala className="mandala--tl" /><Mandala className="mandala--tr" />
+            <Mandala className="mandala--bl" /><Mandala className="mandala--br" />
             <Fade><p className="letter__blessing">{BLESSING}</p></Fade>
             <h2 id="shlok" className="letter__shlok" lang="sa">
               <Line>{SHLOK[0]}</Line>
               <Line delay={0.12}>{SHLOK[1]}</Line>
             </h2>
-            <span className="divider" aria-hidden="true" />
+            <Divider />
             <Fade><p className="letter__inv">{t.letter.invocations.map((s) => <span key={s}>{s}</span>)}</p></Fade>
             <div className="letter__body">
               {t.letter.lines.map((l) => l.name
@@ -466,9 +531,11 @@ export default function App() {
         </section>
 
         <section className="family" aria-labelledby="family-head">
+          <Mandala className="mandala--big" />
           <div className="wrap family__wrap">
             <div className="family__text">
               <h2 id="family-head" className="section-head"><Line>{t.family.head}</Line></h2>
+              <Divider className="divider--head" />
               <Fade><ul>{t.family.hosts.map((h) => <li key={h}>{h}</li>)}</ul></Fade>
             </div>
           </div>
@@ -476,6 +543,8 @@ export default function App() {
       </main>
 
       <footer className="footer" inert={!open}>
+        <Toran />
+        <Mandala className="mandala--big" />
         <div className="wrap">
           <p className="footer__mono" aria-hidden="true"><Line>H&amp;B</Line></p>
           <p className="footer__blessing">{BLESSING}</p>

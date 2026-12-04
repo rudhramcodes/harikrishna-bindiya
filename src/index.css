@@ -186,21 +186,42 @@ html:lang(gu) .hero__meta time { font: 400 1.75rem/1.2 var(--gu); }
 .letter__wrap { max-width: 36rem; display: grid; justify-items: center; }
 .letter__blessing { font: 500 1.1rem/1.5 var(--gu); color: var(--kumkum); }
 .letter__shlok { margin-top: 1.75rem; font: 400 clamp(1.3rem, 5.2vw, 2rem)/1.75 var(--deva); }
-.divider {
-  display: block; width: 7rem; height: 1rem; margin-block: 2.5rem;
-  background:
-    radial-gradient(circle, var(--gold) 3px, transparent 3.5px) center / 1rem 1rem no-repeat,
-    linear-gradient(var(--gold), var(--gold)) center / 100% 1px no-repeat;
+.divider { display: block; width: 9rem; height: 1.4rem; margin-block: 2.5rem; overflow: visible; }
+.divider__rule { fill: none; stroke: var(--gold); stroke-width: 1; }
+.divider__dot { fill: var(--gold); }
+.divider--head { margin: 1.25rem 0 0; }
+.section-head--center + .divider--head, .family__text .divider--head { margin-inline: auto; }
+
+/* The letter sits in a kankotri frame: a double gold rule with a mandala rising from each corner. */
+.letter { position: relative; }
+.letter__wrap { position: relative; isolation: isolate; overflow: clip; padding: clamp(3rem, 9vw, 4.5rem) clamp(1.25rem, 6vw, 3.5rem); border: 1px solid var(--gold); outline: 1px solid var(--gold); outline-offset: -7px; }
+.letter__wrap .mandala { width: 7rem; height: 7rem; opacity: 0.6; }
+.mandala.mandala--tl { inset: -3.5rem auto auto -3.5rem; }
+.mandala.mandala--tr { inset: -3.5rem -3.5rem auto auto; }
+.mandala.mandala--bl { inset: auto auto -3.5rem -3.5rem; }
+.mandala.mandala--br { inset: auto -3.5rem -3.5rem auto; }
+
+/* Bandhani: rows of tiny tie-dye dots on the greige bands. */
+.count, .family {
+  background-image:
+    radial-gradient(color-mix(in oklch, var(--paper) 75%, transparent) 1.2px, transparent 1.8px),
+    radial-gradient(color-mix(in oklch, var(--kumkum) 30%, transparent) 1px, transparent 1.6px);
+  background-size: 18px 18px; background-position: 0 0, 9px 9px;
 }
+
+/* One large mandala, faint, behind the family names and the footer monogram. */
+.family, .footer { position: relative; isolation: isolate; }
+.mandala.mandala--big { inset: 50% auto auto 50%; width: min(36rem, 125vw); height: min(36rem, 125vw); translate: -50% -50%; opacity: 0.2; }
+.footer .mandala--big { opacity: 0.12; }
 .letter__inv { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1.5rem; color: var(--kumkum); }
 .letter__body { display: grid; gap: 1.1rem; margin-top: 2.25rem; }
 .letter__line { font-size: 1.3rem; line-height: 1.55; text-wrap: balance; }
 html:lang(gu) .letter__line { font-size: 1.15rem; line-height: 1.8; }
-.letter__name { font: italic 300 clamp(3.2rem, 15vw, 6rem)/1 var(--serif); letter-spacing: -0.02em; margin-block: 0.1rem; }
+.letter__name { font: italic 300 clamp(2.6rem, 13vw, 6rem)/1 var(--serif); letter-spacing: -0.02em; margin-block: 0.1rem; }
 html:lang(gu) .letter__name { font: 400 clamp(2.4rem, 11vw, 4.25rem)/1.3 var(--gu); letter-spacing: 0; }
 
 /* Countdown */
-.count { padding-block: clamp(4rem, 10vw, 7rem); background: var(--greige); text-align: center; }
+.count { padding-block: clamp(4rem, 10vw, 7rem); background-color: var(--greige); text-align: center; }
 .count__head { font: italic 300 clamp(2rem, 8vw, 3.25rem)/1.1 var(--serif); }
 html:lang(gu) .count__head { font: 400 clamp(1.7rem, 6.5vw, 2.6rem)/1.4 var(--gu); }
 .count__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 2.5rem; }
@@ -216,7 +237,15 @@ html:lang(gu) .count__grid dd { font-family: var(--gu); letter-spacing: 0; }
 html:lang(gu) .section-head { font: 300 clamp(2.4rem, 10vw, 4.75rem)/1.3 var(--gu); letter-spacing: 0; }
 
 /* Events: cards that stack as you scroll */
-.events { padding-top: var(--section); }
+.events { position: relative; padding-top: var(--section); }
+/* Toran across the top of the celebrations, like a doorway garland. */
+.toran { position: absolute; inset: 0 0 auto; width: 100%; height: 64px; }
+.toran__rope { fill: none; stroke: var(--gold); stroke-width: 1.2; }
+.toran__leaf { fill: var(--gold); opacity: 0.85; }
+.toran__leaf--alt { fill: var(--kumkum); opacity: 0.8; }
+.toran__rib { fill: none; stroke: var(--paper); stroke-width: 0.8; opacity: 0.7; }
+.toran__tip, .toran__eye { fill: var(--gold); }
+.toran__flower { fill: var(--kumkum); }
 .events__stack { display: grid; gap: 1.5rem; margin-top: 2.5rem; padding-bottom: var(--section); }
 /* Sticky cards pin only inside the list's content box, so this empty row lets the last card land on the stack too. */
 .events__stack::after { content: ""; height: 35svh; }
@@ -227,7 +256,12 @@ html:lang(gu) .section-head { font: 300 clamp(2.4rem, 10vw, 4.75rem)/1.3 var(--g
 }
 .event__photo { height: clamp(11rem, 30svh, 16rem); overflow: hidden; }
 .event__photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
-.event__text { position: relative; padding: 1.5rem 1.5rem 1.75rem; }
+.event__text { position: relative; isolation: isolate; padding: 1.5rem 1.5rem 1.75rem; }
+/* A quarter of a mandala rises from the card's empty corner, behind the text. */
+.mandala { position: absolute; z-index: -1; right: -4.5rem; bottom: -4.5rem; width: 11rem; height: 11rem; color: var(--gold); opacity: 0.55; pointer-events: none; }
+.mandala__line { fill: none; stroke: currentColor; stroke-width: 1; }
+.mandala__fill { fill: currentColor; }
+.event--lagna .mandala { opacity: 0.45; }
 .event__num { position: absolute; top: 1.1rem; right: 1.25rem; font: italic 300 2.25rem/1 var(--serif); color: var(--gold); }
 .event h3 { font: 400 clamp(2.3rem, 10vw, 3.5rem)/1 var(--serif); letter-spacing: -0.015em; padding-right: 3rem; }
 html:lang(gu) .event h3 { font: 500 clamp(1.8rem, 7.5vw, 2.6rem)/1.3 var(--gu); letter-spacing: 0; }
@@ -277,12 +311,12 @@ html:lang(gu) .place h3 { font: 500 1.55rem/1.4 var(--gu); letter-spacing: 0; }
 .place--host :focus-visible { outline-color: var(--ivory); }
 
 /* Family */
-.family { padding-block: var(--section); background: var(--greige); overflow: clip; }
+.family { padding-block: var(--section); background-color: var(--greige); overflow: clip; }
 .family__wrap { display: grid; gap: 2rem; justify-items: center; text-align: center; }
 .family__text ul { display: grid; gap: 0.4rem; margin-top: 1.25rem; }
 
 /* Footer */
-.footer { padding-block: var(--section) 3rem; text-align: center; background: var(--ink); color: var(--ivory); }
+.footer { padding-block: var(--section) 3rem; text-align: center; background: var(--ink); overflow: clip; color: var(--ivory); }
 .footer__mono { font: 300 clamp(6rem, 34vw, 18rem)/0.85 var(--serif); letter-spacing: -0.04em; }
 .footer__blessing { margin-top: 2rem; font: 500 1.1rem/1.5 var(--gu); color: var(--gold); }
 .footer__sign { margin-top: 0.4rem; font-style: italic; color: oklch(85% 0.02 70); }
