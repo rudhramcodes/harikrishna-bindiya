@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Harikrishna and Bindiya//Invitation//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:bhojan-20270118@harikrishna-bindiya.vercel.app
+DTSTAMP:20261204T000000Z
+DTSTART:20270116T133000Z
+DTEND:20270116T153000Z
+SUMMARY:Swaruchi Bhojan (સ્વરુચિ ભોજન)\, Harikrishna & Bindiya
+LOCATION:A/304\, Rajhans Stadium Residency\, near L.P. Savani School\, Palanpur\, Surat
+DESCRIPTION:Harikrishna & Bindiya. https://harikrishna-bindiya.vercel.app/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Swaruchi Bhojan (સ્વરુચિ ભોજન)
+TRIGGER:-P1D
+END:VALARM
+END:VEVENT
+END:VCALENDAR

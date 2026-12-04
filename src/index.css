@@ -132,7 +132,7 @@ html:lang(gu) .link { font-size: 1rem; letter-spacing: 0; text-transform: none; 
   padding: 0.9rem var(--gutter); pointer-events: none;
 }
 .nav > * { pointer-events: auto; }
-.nav__mono, .nav__lang {
+.nav__mono, .nav__lang, .nav__music {
   min-height: 40px; border: 1px solid var(--rule); border-radius: 999px;
   background: oklch(98.5% 0.006 85 / 0.75); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
@@ -144,6 +144,17 @@ html:lang(gu) .link { font-size: 1rem; letter-spacing: 0; text-transform: none; 
 }
 .nav__lang:lang(gu) { font-family: var(--gu); font-size: 1.05rem; }
 .nav__lang:hover { background: var(--ink); color: var(--ivory); }
+.nav__end { display: flex; gap: 0.5rem; }
+.nav__music { display: grid; place-items: center; width: 40px; padding: 0; cursor: pointer; color: var(--ink); transition: background-color 0.3s, color 0.3s; }
+.nav__music:hover { background: var(--ink); color: var(--ivory); }
+/* Four bars: they dance while the song plays and lie low when it is paused. */
+.eq { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+.eq i { width: 2px; height: 100%; background: currentColor; transform: scaleY(0.25); transform-origin: bottom; transition: transform 0.4s var(--ease); }
+.nav__music[aria-pressed="true"] .eq i { animation: eq 0.9s ease-in-out infinite alternate; }
+.eq i:nth-child(2) { animation-delay: -0.3s !important; }
+.eq i:nth-child(3) { animation-delay: -0.6s !important; }
+.eq i:nth-child(4) { animation-delay: -0.15s !important; }
+@keyframes eq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
 
 /* Hero */
 /* The section is tall; the stage sticks while the arch grows to fill the screen, then the page moves on. */
@@ -192,10 +203,10 @@ html:lang(gu) .letter__name { font: 400 clamp(2.4rem, 11vw, 4.25rem)/1.3 var(--g
 .count { padding-block: clamp(4rem, 10vw, 7rem); background: var(--greige); text-align: center; }
 .count__head { font: italic 300 clamp(2rem, 8vw, 3.25rem)/1.1 var(--serif); }
 html:lang(gu) .count__head { font: 400 clamp(1.7rem, 6.5vw, 2.6rem)/1.4 var(--gu); }
-.count__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 2.5rem; }
+.count__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 2.5rem; }
 .count__grid > div { display: flex; flex-direction: column-reverse; gap: 0.6rem; }
 .count__grid > div + div { border-left: 1px solid var(--rule); }
-.count__grid dd { font: 300 clamp(3.6rem, 17vw, 8.5rem)/0.9 var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.02em; }
+.count__grid dd { font: 300 clamp(2.6rem, 13vw, 7rem)/0.9 var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.02em; }
 html:lang(gu) .count__grid dd { font-family: var(--gu); letter-spacing: 0; }
 .count__grid dt { color: var(--muted); }
 
@@ -227,7 +238,7 @@ html:lang(gu) .event__tithi { font-style: normal; }
 html:lang(gu) .event__time { font: 500 1.3rem/1.5 var(--gu); }
 .event__note { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.75rem; font-style: italic; }
 html:lang(gu) .event__note { font-style: normal; }
-.event .link { margin-top: 1rem; }
+.event__links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 1rem; }
 .event--lagna .event__card { background: var(--ink); color: var(--ivory); border-color: var(--ink); }
 .event--lagna :is(.event__tithi, .event__day) { color: oklch(85% 0.02 70); }
 .event--lagna :focus-visible { outline-color: var(--gold); }
@@ -253,6 +264,12 @@ html:lang(gu) .event__note { font-style: normal; }
 html:lang(gu) .place h3 { font: 500 1.55rem/1.4 var(--gu); letter-spacing: 0; }
 .place address { display: grid; font-style: normal; color: var(--muted); line-height: 1.45; }
 .place .btn { margin-top: 0.5rem; }
+/* The map runs to the card's edges, above the address. */
+.place__map {
+  display: block; width: calc(100% + 3rem); margin: -1.75rem -1.5rem 0.5rem; aspect-ratio: 4 / 3;
+  border-radius: 1.25rem 1.25rem 0 0; overflow: hidden; background: var(--greige);
+}
+.place__map iframe { width: 100%; height: 100%; border: 0; pointer-events: none; filter: saturate(0.8); }
 .place--host { background: var(--kumkum); color: var(--ivory); border-color: var(--kumkum); }
 .place__label { opacity: 0.85; }
 .phones { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
@@ -260,10 +277,9 @@ html:lang(gu) .place h3 { font: 500 1.55rem/1.4 var(--gu); letter-spacing: 0; }
 .place--host :focus-visible { outline-color: var(--ivory); }
 
 /* Family */
-.family { padding-top: var(--section); background: var(--greige); overflow: clip; }
+.family { padding-block: var(--section); background: var(--greige); overflow: clip; }
 .family__wrap { display: grid; gap: 2rem; justify-items: center; text-align: center; }
 .family__text ul { display: grid; gap: 0.4rem; margin-top: 1.25rem; }
-.family__photo img { width: min(80vw, 24rem); }
 
 /* Footer */
 .footer { padding-block: var(--section) 3rem; text-align: center; background: var(--ink); color: var(--ivory); }
@@ -286,8 +302,6 @@ html:lang(gu) .footer__sign { font-style: normal; }
   .gallery__col--2 { grid-column: auto; width: auto; margin-top: 2rem; }
   .places__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .place--host { grid-column: 1 / -1; }
-  .family__wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; text-align: left; justify-items: start; }
-  .family__text { align-self: center; }
 }
 
 @media (min-width: 64rem) {
@@ -299,6 +313,7 @@ html:lang(gu) .footer__sign { font-style: normal; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .nav__music[aria-pressed="true"] .eq i { animation: none; transform: scaleY(0.7); }
   .hero { height: 100svh; }
 }
 

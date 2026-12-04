@@ -1,10 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion, useAnimate, useMotionValue, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import Lenis from 'lenis'
-import { BLESSING, GALLERY, MAPS, PHONES, SHLOK, WEDDING_AT, content } from './content.js'
+import { ADDR, BLESSING, CAL, EMBED, GALLERY, MAPS, PHONES, SHLOK, SITE, WEDDING_AT, content } from './content.js'
 
 const EASE = [0.22, 1, 0.36, 1]
 let lenis = null
+
+// Apple devices add an .ics straight to Calendar; everyone else gets Google Calendar, which Android opens in its app.
+const APPLE = /iPhone|iPad|Macintosh/.test(navigator.userAgent)
+function calLink(key, name) {
+  if (APPLE) return { href: `/cal/${key}.ics` }
+  const c = CAL[key]
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: `${name}, Harikrishna & Bindiya`, dates: c.dates, location: ADDR[c.place], details: SITE })
+  return { href: 'https://calendar.google.com/calendar/render?' + q, target: '_blank', rel: 'noreferrer' }
+}
 
 function saveLang(l) { try { localStorage.setItem('lang', l) } catch { /* not remembered in private mode */ } }
 
@@ -64,13 +73,13 @@ function Photo({ src, alt, className, w, h, drift = 40 }) {
 function useCountdown(target) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 20_000)
+    const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
   }, [])
   const ms = new Date(target).getTime() - now
   if (ms <= 0) return null
-  const m = Math.floor(ms / 60_000)
-  return [Math.floor(m / 1440), Math.floor((m % 1440) / 60), m % 60]
+  const sec = Math.floor(ms / 1000)
+  return [Math.floor(sec / 86400), Math.floor((sec % 86400) / 3600), Math.floor((sec % 3600) / 60), sec % 60]
 }
 
 // The cover is a real envelope on velvet, and the card inside it is the hero itself, shrunk into the envelope.
@@ -280,7 +289,10 @@ function Events({ t }) {
                   {e.tithi && <p className="event__tithi">{e.tithi}</p>}
                   <p className="event__time">{e.time}</p>
                   {e.note && <p className="event__note">{e.lavender && <span className="swatch" aria-hidden="true" />}{e.note}</p>}
-                  {e.map && <a className="link" href={MAPS[e.map]} target="_blank" rel="noreferrer">{t.events.directions}</a>}
+                  <p className="event__links">
+                    <a className="link" {...calLink(e.key, e.name)}>{t.events.calendar}</a>
+                    {e.map && <a className="link" href={MAPS[e.map]} target="_blank" rel="noreferrer">{t.events.directions}</a>}
+                  </p>
                 </div>
               </article>
             </li>
@@ -341,7 +353,19 @@ export default function App() {
     if (open) lenis?.start(); else lenis?.stop()
   }, [open, reduce])
 
-  const pick = (l) => { setLang(l); saveLang(l) }
+  // Music starts with the tap that opens the envelope, since browsers only allow sound after a tap.
+  const audio = useRef(null)
+  const [music, setMusic] = useState('off') // 'none' once the file fails to load: the button goes away
+  const play = () => audio.current?.play().then(() => setMusic('on'), () => {})
+  const toggleMusic = () => { if (music === 'on') { audio.current.pause(); setMusic('off') } else play() }
+  useEffect(() => {
+    if (music !== 'on') return
+    const away = () => { if (document.hidden) audio.current.pause(); else audio.current.play().catch(() => {}) }
+    document.addEventListener('visibilitychange', away)
+    return () => document.removeEventListener('visibilitychange', away)
+  }, [music])
+
+  const pick = (l) => { setLang(l); saveLang(l); play() }
   const toggle = () => { const l = lang === 'en' ? 'gu' : 'en'; setLang(l); saveLang(l) }
 
   return (
@@ -351,8 +375,16 @@ export default function App() {
       <a className="skip" href="#main">{t.skip}</a>
       <header className="nav" inert={!open}>
         <a className="nav__mono" href="#top" aria-label="Harikrishna & Bindiya">H<span aria-hidden="true">&amp;</span>B</a>
-        <button className="nav__lang" type="button" onClick={toggle} aria-label={t.switchLabel} lang={lang === 'en' ? 'gu' : 'en'}>{t.switchTo}</button>
+        <div className="nav__end">
+          {music !== 'none' && (
+            <button className="nav__music" type="button" onClick={toggleMusic} aria-pressed={music === 'on'} aria-label={music === 'on' ? t.music.pause : t.music.play}>
+              <span className="eq" aria-hidden="true"><i /><i /><i /><i /></span>
+            </button>
+          )}
+          <button className="nav__lang" type="button" onClick={toggle} aria-label={t.switchLabel} lang={lang === 'en' ? 'gu' : 'en'}>{t.switchTo}</button>
+        </div>
       </header>
+      <audio ref={audio} src="/music/ordinary.mp3" loop preload="none" onError={() => setMusic('none')} />
 
       <main id="main" inert={!open}>
         <Hero t={t} card={card} />
@@ -399,6 +431,10 @@ export default function App() {
             <div className="places__grid">
               {['wedding', 'home'].map((key, i) => (
                 <Fade key={key} className="place" delay={i * 0.1}>
+                  {/* A still view of the place; tapping it opens Maps, the same as the button below. */}
+                  <a className="place__map" href={MAPS[key]} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true">
+                    <iframe src={EMBED[key]} title={t.places[key].title} loading="lazy" referrerPolicy="no-referrer-when-downgrade" inert />
+                  </a>
                   <h3>{t.places[key].title}</h3>
                   <address>{t.places[key].lines.map((l) => <span key={l}>{l}</span>)}</address>
                   <a className="btn" href={MAPS[key]} target="_blank" rel="noreferrer">{t.places.directions}</a>
@@ -421,9 +457,6 @@ export default function App() {
               <h2 id="family-head" className="section-head"><Line>{t.family.head}</Line></h2>
               <Fade><ul>{t.family.hosts.map((h) => <li key={h}>{h}</li>)}</ul></Fade>
             </div>
-            <Fade className="family__photo" y={40}>
-              <img src="/photos/family.png" width="431" height="450" alt={t.family.photoAlt} loading="lazy" />
-            </Fade>
           </div>
         </section>
       </main>
