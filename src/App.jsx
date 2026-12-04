@@ -217,9 +217,13 @@ function Hero({ t, card }) {
 
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
   const p = useTransform(scrollYProgress, [0, 0.7], reduce ? [0, 0] : [0, 1])
-  const clip = useTransform(() => {
+  // An ivory matte with an arch-shaped hole, drawn over the photo. Clipping the photo itself made phones
+  // repaint the whole picture every scroll frame; this way only a flat shape redraws and the photo just moves.
+  const matte = useTransform(() => {
     const m = geo.get(), k = 1 - p.get()
-    return m ? `inset(${m.top * k}px ${m.side * k}px ${m.bottom * k}px ${m.side * k}px round ${m.r * k}px ${m.r * k}px 0px 0px)` : 'inset(100%)'
+    if (!m) return 'M0 0H9999V9999H0Z'
+    const l = m.side * k, rt = m.vw - l, t = m.top * k, b = m.vh - m.bottom * k, rr = m.r * k
+    return `M0 0H${m.vw}V${m.vh}H0Z M${l} ${b}V${t + rr}A${rr} ${rr} 0 0 1 ${l + rr} ${t}H${rt - rr}A${rr} ${rr} 0 0 1 ${rt} ${t + rr}V${b}Z`
   })
   const imgY = useTransform(() => (geo.get()?.dy ?? 0) * (1 - p.get()))
   const imgScale = useTransform(() => { const s = geo.get()?.s ?? 1; return s + (1 - s) * p.get() })
@@ -240,10 +244,11 @@ function Hero({ t, card }) {
     <section className="hero" id="top" ref={ref}>
       <motion.div className="hero__stage" ref={stage} style={{ x: card.x, y: card.y, scale: card.scale, zIndex: card.zIndex, clipPath: cutClip, transformOrigin: '0 0' }}>
         <motion.div className="hero__media" {...enter(0.35)}>
-          <motion.figure className="hero__frame" style={{ clipPath: clip }}>
+          <figure className="hero__frame">
             <motion.img style={{ y: imgY, scale: imgScale, ...(g && { left: g.ix, top: g.iy, width: g.iw, height: g.ih }) }} {...pic('/photos/web/img_0157.webp', '100vw')} width="1050" height="1400" alt={t.hero.photoAlt} fetchPriority="high" />
             <motion.div className="hero__shade" style={{ opacity: fadeIn }} aria-hidden="true" />
-          </motion.figure>
+          </figure>
+          <svg className="hero__matte" aria-hidden="true" focusable="false"><motion.path d={matte} fillRule="evenodd" /></svg>
           {g && <motion.div className="hero__ring" aria-hidden="true" style={{
             opacity: ringOut, top: g.top - 8, left: g.side - 8, width: g.w + 16, height: g.h + 8, borderRadius: `${g.r + 8}px ${g.r + 8}px 0 0`,
           }} />}
