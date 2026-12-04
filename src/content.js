@@ -22,17 +22,17 @@ export const CAL = {
 export const SHLOK = ['वक्रतुण्ड महाकाय सूर्यकोटि समप्रभ।', 'निर्विघ्नं कुरु मे देव सर्वकार्येषु सर्वदा॥']
 export const BLESSING = '॥ શ્રી ગણેશાય નમઃ ॥'
 export const GALLERY = [
-  { src: '/photos/web/img_0734.jpg', w: 1050, h: 1400 },
-  { src: '/photos/web/img_1466.jpg', w: 1400, h: 1050 },
-  { src: '/photos/web/img_9911.jpg', w: 1050, h: 1400 },
-  { src: '/photos/web/img_9814.jpg', w: 1400, h: 1050 },
-  { src: '/photos/web/img_0480.jpg', w: 1050, h: 1400 },
+  { src: '/photos/web/img_0734.webp', w: 1050, h: 1400 },
+  { src: '/photos/web/img_1466.webp', w: 1400, h: 1050 },
+  { src: '/photos/web/img_9911.webp', w: 1050, h: 1400 },
+  { src: '/photos/web/img_9814.webp', w: 1400, h: 1050 },
+  { src: '/photos/web/img_0480.webp', w: 1050, h: 1400 },
 ]
 const PHOTO = {
-  haldi: '/photos/web/img_1849.jpg',
-  grah: '/photos/web/img_0372.jpg',
-  bhojan: '/photos/web/img_1553.jpg',
-  lagna: '/photos/couple.jpg',
+  haldi: '/photos/web/img_1849.webp',
+  grah: '/photos/web/img_0372.webp',
+  bhojan: '/photos/web/img_1553.webp',
+  lagna: '/photos/web/couple.webp',
 }
 
 export const content = {

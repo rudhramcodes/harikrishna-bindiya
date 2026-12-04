@@ -134,7 +134,7 @@ html:lang(gu) .link { font-size: 1rem; letter-spacing: 0; text-transform: none; 
 .nav > * { pointer-events: auto; }
 .nav__mono, .nav__lang, .nav__music {
   min-height: 40px; border: 1px solid var(--rule); border-radius: 999px;
-  background: oklch(98.5% 0.006 85 / 0.75); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  background: oklch(98.5% 0.006 85 / 0.92); /* no backdrop blur: it repaints on every scroll frame */
 }
 .nav__mono { display: inline-flex; align-items: center; padding: 0 0.9rem; font: 400 1.35rem/1 var(--serif); text-decoration: none; }
 .nav__mono span { font-style: italic; color: var(--gold); }

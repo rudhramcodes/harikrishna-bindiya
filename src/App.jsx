@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion, useAnimate, useMotionValue, useReducedMotion, useScroll, useTransform } from 'motion/react'
-import Lenis from 'lenis'
 import { ADDR, BLESSING, CAL, EMBED, GALLERY, MAPS, PHONES, SHLOK, SITE, WEDDING_AT, content } from './content.js'
 
 const EASE = [0.22, 1, 0.36, 1]
@@ -14,6 +13,9 @@ function calLink(key, name) {
   const q = new URLSearchParams({ action: 'TEMPLATE', text: `${name}, Harikrishna & Bindiya`, dates: c.dates, location: ADDR[c.place], details: SITE })
   return { href: 'https://calendar.google.com/calendar/render?' + q, target: '_blank', rel: 'noreferrer' }
 }
+
+// Every photo exists as WebP at its full width and at 640px; the browser takes the smallest that is sharp enough.
+const pic = (src, sizes, w = 1050) => ({ src, srcSet: `${src.replace('.webp', '-640.webp')} 640w, ${src} ${w}w`, sizes })
 
 function saveLang(l) { try { localStorage.setItem('lang', l) } catch { /* not remembered in private mode */ } }
 
@@ -65,7 +67,7 @@ function Photo({ src, alt, className, w, h, drift = 40 }) {
       viewport={{ once: true, margin: '0px 0px -5% 0px' }}
       transition={{ duration: 1.4, ease: EASE }}
     >
-      <motion.img style={{ y, scale: reduce ? 1 : 1.15 }} src={src} alt={alt} width={w} height={h} loading="lazy" />
+      <motion.img style={{ y, scale: reduce ? 1 : 1.15 }} {...pic(src, '(min-width: 48rem) 30vw, 50vw', w)} alt={alt} width={w} height={h} loading="lazy" decoding="async" />
     </motion.figure>
   )
 }
@@ -239,7 +241,7 @@ function Hero({ t, card }) {
       <motion.div className="hero__stage" ref={stage} style={{ x: card.x, y: card.y, scale: card.scale, zIndex: card.zIndex, clipPath: cutClip, transformOrigin: '0 0' }}>
         <motion.div className="hero__media" {...enter(0.35)}>
           <motion.figure className="hero__frame" style={{ clipPath: clip }}>
-            <motion.img style={{ y: imgY, scale: imgScale, ...(g && { left: g.ix, top: g.iy, width: g.iw, height: g.ih }) }} src="/photos/web/img_0157.jpg" width="1050" height="1400" alt={t.hero.photoAlt} fetchPriority="high" />
+            <motion.img style={{ y: imgY, scale: imgScale, ...(g && { left: g.ix, top: g.iy, width: g.iw, height: g.ih }) }} {...pic('/photos/web/img_0157.webp', '100vw')} width="1050" height="1400" alt={t.hero.photoAlt} fetchPriority="high" />
             <motion.div className="hero__shade" style={{ opacity: fadeIn }} aria-hidden="true" />
           </motion.figure>
           {g && <motion.div className="hero__ring" aria-hidden="true" style={{
@@ -281,7 +283,7 @@ function Events({ t }) {
           {t.events.list.map((e, i) => (
             <li key={e.key} className={'event event--' + e.key} style={{ '--i': i }}>
               <article className="event__card">
-                <div className="event__photo"><img src={e.photo} alt="" width="1050" height="1400" loading="lazy" /></div>
+                <div className="event__photo"><img {...pic(e.photo, '(min-width: 48rem) 40vw, 100vw')} alt="" width="1050" height="1400" loading="lazy" decoding="async" /></div>
                 <div className="event__text">
                   <p className="event__num" aria-hidden="true">0{i + 1}</p>
                   <h3>{e.name}</h3>
@@ -329,6 +331,28 @@ function Gallery({ t }) {
   )
 }
 
+// Its own component: it ticks every second, and only it re-renders.
+function Countdown({ t, lang }) {
+  const left = useCountdown(WEDDING_AT)
+  if (!left) return null
+  const num = new Intl.NumberFormat(lang === 'gu' ? 'gu-IN-u-nu-gujr' : 'en-IN', { minimumIntegerDigits: 2 })
+  return (
+    <section className="count" aria-labelledby="count-head">
+      <div className="wrap">
+        <h2 id="count-head" className="count__head"><Line>{t.countdown.head}</Line></h2>
+        <dl className="count__grid">
+          {left.map((v, i) => (
+            <Fade key={i} delay={i * 0.1}>
+              <dt>{t.countdown.units[i]}</dt>
+              <dd>{num.format(v)}</dd>
+            </Fade>
+          ))}
+        </dl>
+      </div>
+    </section>
+  )
+}
+
 export default function App() {
   const [lang, setLang] = useState(() => { try { return localStorage.getItem('lang') === 'gu' ? 'gu' : 'en' } catch { return 'en' } })
   const [open, setOpen] = useState(false)
@@ -336,16 +360,20 @@ export default function App() {
   const card = { x: useMotionValue(0), y: useMotionValue(0), scale: useMotionValue(1), zIndex: useMotionValue('auto'), cut }
   const t = content[lang]
   const reduce = useReducedMotion()
-  const left = useCountdown(WEDDING_AT)
-  const num = new Intl.NumberFormat(lang === 'gu' ? 'gu-IN-u-nu-gujr' : 'en-IN', { minimumIntegerDigits: 2 })
 
   useEffect(() => { document.documentElement.lang = lang }, [lang])
 
   useEffect(() => {
-    if (reduce) return
-    lenis = new Lenis({ anchors: true, lerp: 0.09 })
-    let raf = requestAnimationFrame(function loop(time) { lenis.raf(time); raf = requestAnimationFrame(loop) })
-    return () => { cancelAnimationFrame(raf); lenis.destroy(); lenis = null }
+    // Phones keep their own scrolling: it is smoother there and costs nothing.
+    if (reduce || matchMedia('(pointer: coarse)').matches) return
+    let raf, gone = false
+    import('lenis').then(({ default: Lenis }) => {
+      if (gone) return
+      lenis = new Lenis({ anchors: true, lerp: 0.09 })
+      if (document.documentElement.classList.contains('is-locked')) lenis.stop()
+      raf = requestAnimationFrame(function loop(time) { lenis.raf(time); raf = requestAnimationFrame(loop) })
+    })
+    return () => { gone = true; cancelAnimationFrame(raf); lenis?.destroy(); lenis = null }
   }, [reduce])
 
   useEffect(() => {
@@ -406,21 +434,7 @@ export default function App() {
           </div>
         </section>
 
-        {left && (
-          <section className="count" aria-labelledby="count-head">
-            <div className="wrap">
-              <h2 id="count-head" className="count__head"><Line>{t.countdown.head}</Line></h2>
-              <dl className="count__grid">
-                {left.map((v, i) => (
-                  <Fade key={i} delay={i * 0.1}>
-                    <dt>{t.countdown.units[i]}</dt>
-                    <dd>{num.format(v)}</dd>
-                  </Fade>
-                ))}
-              </dl>
-            </div>
-          </section>
-        )}
+        <Countdown t={t} lang={lang} />
 
         <Events t={t} />
         <Gallery t={t} />
